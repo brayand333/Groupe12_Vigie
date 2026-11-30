@@ -46,7 +46,8 @@ def extraire_photos(texte_html: str, url_page: str) -> list[tuple[str, int | Non
     page = lxml_html.fromstring(texte_html)
     trouvees: dict[str, int | None] = {}
 
-    for img in page.xpath('//img[contains(@class, "photo-principale")]'):
+    balises = page.xpath('//img[contains(@class, "photo-principale") or ancestor::*[contains(@class, "galerie-suite")]]')
+    for img in balises:
         src = img.get("src")
         if src:
             trouvees[urljoin(url_page, src)] = _largeur(src)

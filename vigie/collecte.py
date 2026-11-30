@@ -36,11 +36,11 @@ def init_db(chemin=DB_PATH):
 
 
 def lire_retry_after(reponse):
-    """Retry-After en secondes (nombre), sinon None."""
+    """Retry-After en secondes (nombre entier ou décimal), sinon None."""
     valeur = reponse.headers.get("Retry-After")
     try:
         return max(float(valeur), 0.0) if valeur else None
-    except ValueError:  # format date HTTP : non géré, on prendra le délai par défaut
+    except ValueError:  # format date HTTP : non géré, on retombera sur le délai par défaut
         return None
 
 
@@ -61,6 +61,7 @@ class ClientPoli:
         self._delai = 0.0       # Crawl-delay
         self._robots = None
 
+    # -- robots.txt -------------------------------------------------
     def _charger_robots(self):
         r = self._envoyer(self.base_url + "/robots.txt")
         rp = RobotFileParser()
@@ -73,28 +74,48 @@ class ClientPoli:
         self._delai = float(rp.crawl_delay(self.user_agent) or 0)
         self._robots = rp
 
+    # -- envoi d'une requête ----------------------------------------
     def _envoyer(self, url):
         with self._places:
-            with self._verrou:
-                attente = self._pas_avant - self._horloge()
-                if attente > 0:
-                    self._pause(attente)
-                self._pas_avant = self._horloge() + self._delai
+            self.attendre_creneau()
             debut = self._horloge()
             r = self._session.get(url, timeout=30)
             duree_ms = int((self._horloge() - debut) * 1000)
         self._journaliser(url, r.status_code, len(r.content), duree_ms)
         return r
 
+    def attendre_creneau(self):
+        """Bloque jusqu'à ce qu'une requête puisse partir (Crawl-delay, Retry-After)."""
+        with self._verrou:
+            attente = self._pas_avant - self._horloge()
+            if attente > 0:
+                self._pause(attente)
+            self._pas_avant = self._horloge() + self._delai
+
+    def autorise(self, url):
+        """Vrai si le robots.txt autorise cette adresse."""
+        if self._robots is None:
+            self._charger_robots()
+        return self._robots.can_fetch(self.user_agent, url)
+
+    def journaliser(self, url, statut, octets, duree_ms):
+        """Enregistre une requête dans la table requetes (aussi pour le navigateur)."""
+        self._journaliser(url, statut, octets, duree_ms)
+
     def _journaliser(self, url, statut, octets, duree_ms):
         with sqlite3.connect(self.db_path) as db:
             db.execute(
-                "INSERT INTO requetes (source, url, statut, octets, duree_ms, date) "
-                "VALUES (?,?,?,?,?,?)",
+                "INSERT INTO requetes (source, url, statut, octets, duree_ms, date) VALUES (?,?,?,?,?,?)",
                 (self.source, url, statut, octets, duree_ms,
                  datetime.now().isoformat(timespec="seconds")),
             )
 
+    # -- interface publique -----------------------------------------
+    def ajouter_cookies(self, cookies):
+        """Reprend les cookies d'une session ouverte dans le navigateur (liste Playwright)."""
+        for c in cookies:
+            self._session.cookies.set(c["name"], c["value"],
+                                      domain=c.get("domain", ""), path=c.get("path", "/"))
     def crawl_delay(self):
         """Crawl-delay du robots.txt (secondes), chargé au besoin."""
         if self._robots is None:
