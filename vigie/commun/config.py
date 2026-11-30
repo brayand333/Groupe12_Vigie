@@ -31,6 +31,7 @@ class Config:
     delai_wouri: float
     base_donnees: str
     mot_de_passe_partenaire: str | None = None
+    navigateur: str = "chromium"          # chromium | msedge | chrome (Playwright, channel)
 
     @property
     def ua_wouri(self):
@@ -59,4 +60,5 @@ def charger(chemin=".env"):
                   base_wouri=v.get("VIGIE_BASE_WOURI", "http://127.0.0.1:8000").rstrip("/"),
                   delai_wouri=float(v.get("VIGIE_DELAI_WOURI", "1.2")),
                   base_donnees=v.get("VIGIE_BASE_DONNEES", "data/vigie.sqlite"),
-                  mot_de_passe_partenaire=v.get("VIGIE_MOT_DE_PASSE_PARTENAIRE"))
+                  mot_de_passe_partenaire=v.get("VIGIE_MOT_DE_PASSE_PARTENAIRE") or None,
+                  navigateur=v.get("VIGIE_NAVIGATEUR", "chromium"))

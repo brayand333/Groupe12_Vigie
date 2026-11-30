@@ -13,7 +13,7 @@ l'acheteur les voit, lit le prix affiché, le compare au prix saisi et produit u
 |---|---|---|
 | 1 | Module commun de collecte responsable | Terminée |
 | 2 | Collecte des annonces avec Scrapy | Terminée |
-| 3 | Rendu dynamique, captures d'écran, API partenaire | À faire |
+| 3 | Rendu dynamique, captures d'écran, API partenaire | Code et tests écrits ; premier essai réel à faire |
 | 4 | Téléchargement asynchrone des images, Commons | À faire |
 | 5 | Lecture des captures (OCR), annonces suspectes | À faire |
 | 6 | Mise en production, rapport | À faire |
@@ -58,6 +58,8 @@ Le module refuse les valeurs d'exemple et les adresses mal formées, avec un mes
 | Lancer les tests (sans le site) | `.\.venv\Scripts\python.exe -m pytest -q tests` |
 | Voir le module commun en action | `.\.venv\Scripts\python.exe demo.py` |
 | Collecter les annonces (site lancé, Mission 2) | `.\.venv\Scripts\python.exe -m vigie.annonces` |
+| Essayer une seule annonce, avec le détail (Mission 3) | `.\.venv\Scripts\python.exe -m vigie.captures --essai A0003` |
+| Captures et espace partenaire (Mission 3) | `.\.venv\Scripts\python.exe -m vigie.captures` |
 
 ---
 
@@ -66,6 +68,7 @@ Le module refuse les valeurs d'exemple et les adresses mal formées, avec un mes
 | Chemin | Contenu |
 |---|---|
 | `vigie/commun/` | Mission 1 : configuration, politesse, journal des requêtes, clients HTTP |
+| `vigie/captures/` | Mission 3 : Playwright (galerie, captures à fenêtre fixe), routeur de politesse du navigateur, espace partenaire |
 | `vigie/annonces/` | Mission 2 : projet Scrapy (araignée, middleware, pipelines), modèles Pydantic, base SQLite |
 | `scrapy.cfg` | Désigne les réglages Scrapy (`vigie/annonces/reglages.py`) |
 | `tests/` | Tests automatisés, sans réseau ni site |
@@ -150,3 +153,24 @@ Un écart entre le prix de la liste, du JSON-LD et du texte de la fiche n'est pa
 | Photos supplémentaires chargées par JavaScript (`galerie-suite`, `data-nb`) | Mission 3 (Playwright) |
 | Prix du bandeau promotionnel (canvas) et jeton du canvas `controle-visuel` | Missions 3 et 5 (capture d'écran et OCR). Le HTML n'en est pas décodé |
 | Téléchargement des images | Mission 4 |
+
+
+---
+
+## 9. Mission 3 : galerie, captures, espace partenaire
+
+`python -m vigie.captures` lit les annonces de la base, puis, pour chacune : ouvre la fiche, fait défiler la page
+jusqu'au chargement des photos de la galerie, complète la table `photos` (origine `galerie`) et capture le bloc de
+l'annonce. Elle se connecte ensuite à l'espace partenaire.
+
+| Sujet du TP | Réalisation |
+|---|---|
+| Fenêtre et échelle fixes | 1280 × 900, échelle 1, `fr-FR`, fuseau Africa/Douala, thème clair, animations coupées |
+| Toutes les photos de la galerie | Défilement par pas, jusqu'à `data-nb` images chargées ; une galerie incomplète est signalée |
+| Table `captures(annonce, chemin, sha256, date, url, navigateur)` | PNG dans `data/captures/<jour>/`, empreinte SHA-256, une ligne par annonce et par jour |
+| Politique de la Mission 1 pour le navigateur | Toutes les requêtes du navigateur passent par un routeur : robots.txt, rythme, 429, journal `requetes` |
+| Connexion à l'espace partenaire | Playwright ; identifiant = code du groupe, mot de passe dans `.env` |
+| Rejeu de l'API interne | La requête JSON du tableau de bord est repérée dans le navigateur, puis rejouée avec le client HTTP de la Mission 1 |
+| Statistiques en base | Tables `api_partenaire` (réponse brute et SHA-256) et `stats_annonces` |
+
+Le navigateur se règle dans `.env` : `VIGIE_NAVIGATEUR=chromium` (défaut), `msedge` ou `chrome`.

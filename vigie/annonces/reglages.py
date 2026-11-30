@@ -22,6 +22,7 @@ DOWNLOAD_TIMEOUT = 20
 COOKIES_ENABLED = False
 TELNETCONSOLE_ENABLED = False
 REMOTE_CONTROL_ENABLED = False                       # aucun port de contrôle ouvert pendant la collecte
+MEMUSAGE_ENABLED = False
 
 DOWNLOADER_MIDDLEWARES = {"vigie.annonces.middleware.PolitesseMiddleware": 100}
 ITEM_PIPELINES = {
