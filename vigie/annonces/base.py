@@ -37,6 +37,14 @@ CREATE TABLE IF NOT EXISTS captures(
   url TEXT NOT NULL,
   navigateur TEXT NOT NULL,
   PRIMARY KEY(annonce, chemin));
+CREATE TABLE IF NOT EXISTS statistiques_partenaires(
+  annonce TEXT NOT NULL,
+  vues INTEGER NOT NULL,
+  clics INTEGER NOT NULL,
+  ajouts_panier INTEGER NOT NULL,
+  ventes INTEGER NOT NULL,
+  date_collecte TEXT NOT NULL,
+  PRIMARY KEY(annonce, date_collecte));
 """
 
 # Photos de la mission 2 : elles sont remplacées à chaque collecte. Celles de la mission 3 (galerie) sont conservées.
@@ -112,3 +120,30 @@ class Base:
         with self.c:
             self.c.execute("INSERT OR REPLACE INTO rejets(url,jour,motif,detail) VALUES(?,?,?,?)",
                            (url, jour, motif, json.dumps(detail, ensure_ascii=False, default=str) if detail else None))
+
+    def enregistrer_statistiques(self, statistiques, date_collecte=None):
+        """Enregistre un instantan? des statistiques du tableau de bord partenaire."""
+        t = date_collecte or maintenant()
+        lignes = [
+            (
+                item["annonce"],
+                item["vues"],
+                item["clics"],
+                item["ajouts_panier"],
+                item["ventes"],
+                t,
+            )
+            for item in statistiques
+        ]
+        with self.c:
+            self.c.executemany(
+                """INSERT INTO statistiques_partenaires
+                   (annonce, vues, clics, ajouts_panier, ventes, date_collecte)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(annonce, date_collecte) DO UPDATE SET
+                     vues=excluded.vues,
+                     clics=excluded.clics,
+                     ajouts_panier=excluded.ajouts_panier,
+                     ventes=excluded.ventes""",
+                lignes,
+            )
