@@ -66,7 +66,8 @@ def statut(prix_saisi, prix_lu):
 # Prix
 # ---------------------------------------------------------------------------
 
-def verifier_prix(c, lire=ocr.lire_texte, pretraitement=ocr.PRETRAITEMENT_DEFAUT, journaliser=print):
+def verifier_prix(c, lire=ocr.lire_texte, pretraitement=ocr.PRETRAITEMENT_DEFAUT, journaliser=print,
+                  lire_jeton=ocr.lire_jeton):
     """Lit chaque capture et enregistre le résultat. `lire` est remplaçable (tests sans Tesseract).
 
     Une capture illisible ou absente est enregistrée avec son statut : elle n'arrête pas le traitement."""
@@ -90,7 +91,13 @@ def verifier_prix(c, lire=ocr.lire_texte, pretraitement=ocr.PRETRAITEMENT_DEFAUT
                 journaliser(f"[lecture] {annonce} : {type(e).__name__} : {e}")
                 etat, ecart = "illisible", None
         bilan[etat] = bilan.get(etat, 0) + 1
-        jeton = jeton_visuel(texte) if texte else None
+        jeton = None
+        if texte is not None:
+            try:
+                jeton = lire_jeton(capture)            # lecture ciblée de la dernière ligne (la plus fiable)
+            except Exception:
+                jeton = None
+            jeton = jeton or jeton_visuel(texte)       # repli : texte de la lecture générale, corrigé
         if jeton:
             bilan["jetons visuels"] = bilan.get("jetons visuels", 0) + 1
         with c:

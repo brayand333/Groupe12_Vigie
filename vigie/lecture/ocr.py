@@ -100,3 +100,29 @@ def lire_texte(chemin, mode=PRETRAITEMENT_DEFAUT, langue="fra", psm=11, delai=60
     if r.returncode != 0:
         raise RuntimeError(f"Tesseract a échoué ({r.returncode}) : {r.stderr.decode(errors='replace')[:200]}")
     return r.stdout.decode("utf-8", errors="replace")
+
+
+BANDE_JETON, ECHELLE_JETON = 60, 3     # le jeton visuel est sur la dernière ligne du bloc capturé
+
+
+def lire_jeton(chemin, delai=30):
+    """Lecture ciblée du jeton « Contrôle visuel : XXXXXXXX » : bande du bas de la capture agrandie 3 fois,
+    une seule ligne (--psm 7), caractères limités à l'hexadécimal et au libellé. Sur les vraies captures, elle
+    corrige les confusions de la lecture générale (G/6, S/5, 0/G). None si elle ne trouve pas 8 caractères."""
+    import re
+    from PIL import Image
+    exe = trouver_tesseract()
+    with tempfile.TemporaryDirectory() as tmp, Image.open(chemin) as im:
+        g = im.convert("L")
+        bande = g.crop((0, max(0, g.height - BANDE_JETON), g.width, g.height))
+        bande = bande.resize((bande.width * ECHELLE_JETON, bande.height * ECHELLE_JETON), Image.LANCZOS)
+        sortie = Path(tmp) / "jeton.png"
+        bande.save(sortie)
+        r = subprocess.run([exe, str(sortie), "stdout", "--psm", "7", "-c",
+                            "tessedit_char_whitelist=0123456789ABCDEF :Contrôlevisu"],
+                           capture_output=True, timeout=delai)
+    texte = r.stdout.decode("utf-8", errors="replace")
+    if ":" not in texte:
+        return None
+    fin = texte.rsplit(":", 1)[-1].replace(" ", "").strip()
+    return fin if re.fullmatch(r"[0-9A-F]{8}", fin) else None

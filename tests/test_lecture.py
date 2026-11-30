@@ -76,6 +76,20 @@ def test_jeton_visuel_lu_et_corrige():
     assert jeton_visuel("Dos marqué.\n\nContrôle visuel\n\n36FCBOFB\n") == "36FCB0FB"
     assert jeton_visuel("Contrôle visuel : 09417D05") == "09417D05"
     assert jeton_visuel("Contrôle visuel\n\nflou") is None
+    # confusions G/6 et S/5 relevées sur les captures A0017 et A0029 du site
+    assert jeton_visuel("Contrôle visuel\n\n4AGADAGS\n") == "4A6ADA65"
+    assert jeton_visuel("Contrôle visuel\n\nGEBC2CD4\n") == "6EBC2CD4"
+
+
+def test_lecture_ciblee_du_jeton_visuel(tmp_path):
+    if not tesseract_disponible():
+        pytest.skip("Tesseract ou Pillow absent")
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new("RGB", (1000, 300), "white")
+    ImageDraw.Draw(im).text((25, 250), "Contrôle visuel : 6EBC2CD4", font=ImageFont.load_default(size=18),
+                            fill=(80, 80, 80))
+    im.save(tmp_path / "c.png")
+    assert ocr.lire_jeton(tmp_path / "c.png") == "6EBC2CD4"
 
 
 def test_jeton_visuel_enregistre_dans_controles(tmp_path):
