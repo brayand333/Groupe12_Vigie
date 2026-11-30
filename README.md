@@ -15,7 +15,7 @@ La Vigie collecte les annonces de Wouri Marketplace et leurs images, capture les
 | 3 | Rendu dynamique, captures d'écran et API partenaire | Terminée |
 | 4 | Téléchargement asynchrone des images Wouri et Wikimedia Commons | Terminée |
 | 5 | Lecture des captures (OCR), annonces suspectes | Code et tests faits, `reference.csv` à relever |
-| 6 | Mise en production et rapport | À faire |
+| 6 | Mise en production et rapport | En cours : Bogni Alexandre (ALEX-MBOGNING) |
 
 ---
 
@@ -63,13 +63,21 @@ Les commandes suivantes sont à exécuter depuis la racine du dépôt.
 
 | Besoin | Commande |
 |---|---|
-| Lancer le site Wouri (dossier `wouri_marketplace`) | `python serveur.py` |
-| Lancer les tests automatisés | `.\.venv\Scripts\python.exe -m pytest -q tests` |
+| Lancer le site Wouri (dossier `wouri_marketplace`, fichier `groupe.env` avec `WOURI_GROUPE=G12`) | `python serveur.py` |
+| Lancer les tests automatisés (sans le site) | `.\.venv\Scripts\python.exe -m pytest -q tests` |
 | Voir le module commun en action | `.\.venv\Scripts\python.exe demo.py` |
-| Collecter les annonces | `.\.venv\Scripts\python.exe -m vigie.annonces` |
+| Mission 2 seule : collecter les annonces | `.\.venv\Scripts\python.exe -m vigie.annonces` |
+| Mission 3 seule : captures et API partenaire | `.\.venv\Scripts\python.exe -m vigie.navigateur` |
+| Mission 4 seule : photos (et `--commons`) | `.\.venv\Scripts\python.exe -m vigie.images` |
+| Mission 5 seule : lecture des captures | `.\.venv\Scripts\python.exe -m vigie.lecture` |
 | Tester le téléchargement d'une image Wouri | `python tester_telechargement.py` |
 | Télécharger les images Wikimedia Commons | `python telecharger_commons.py` |
 | Vérifier les images Commons dans SQLite | `python verifier_commons.py` |
+
+Ordre d'exécution sur une base vide : `vigie.annonces`, puis `vigie.navigateur`, `vigie.images`, `vigie.lecture`.
+Essai complet du 30/11 sur le site G12 (base vide) : 160 annonces, 160 captures, 619 photos (26 avec position GPS),
+9 écarts de prix, 16 annonces aux photos presque identiques, jetons de contrôle relevés : 184 HTML, 619 images,
+160 rendus (canvas), aucune réponse 429.
 
 Pour les commandes nécessitant le site Wouri, celui-ci doit être démarré dans un autre terminal.
 
@@ -210,9 +218,17 @@ Le module `vigie/images/telechargement.py` prend en charge :
 - Le calcul du SHA-256.
 - Le calcul du hash perceptuel.
 - L'extraction des métadonnées EXIF : appareil, date de prise de vue et coordonnées GPS lorsqu'elles sont disponibles.
+- Le relevé du jeton de contrôle caché dans l'EXIF de chaque image (`ImageDescription`, `controle=…`), enregistré
+  dans `controles` avec la source `image`.
 - L'enregistrement des résultats dans SQLite.
 
-Le module `vigie/images/collecte.py` assure la collecte des photos référencées dans la table `photos`.
+Le module `vigie/images/collecte.py` assure la collecte des photos référencées dans la table `photos` ; l'ETag connu
+est lu dans `images_telechargees`. Commande : `python -m vigie.images` (`--commons` pour Wikimedia Commons).
+
+Corrections du 30/11 (Elie) : `vigie/images/` était exclu par la règle `images/` du `.gitignore` et n'était jamais
+arrivé sur GitHub ; la lecture de `photos.etag` (colonne déplacée) faisait planter la collecte ; `imagehash` et
+`pillow` manquaient dans `requirements.txt` ; la mention de crédit Commons est maintenant enregistrée (colonne
+`credit`). 13 tests ajoutés (`tests/test_images.py`).
 
 ### 10.2. Wikimedia Commons
 
@@ -343,17 +359,11 @@ Une exécution relancée le même jour met à jour les lignes : aucun doublon da
 - Un montant mal lu dans le bandeau crée un faux écart : le volet IA mesure précision et rappel des suspicions.
 - La détection des photos réutilisées dépend des empreintes perceptuelles de la Mission 4 (`images_telechargees.hash_perceptuel`).
 
-## 13. Mission restante
+## 13. Mission 6 : mise en production et rapport (Bogni Alexandre)
 
-### Mission 6 : mise en production et rapport
-
-Objectifs :
-
-- Finaliser l'intégration des modules.
-- Préparer l'exécution globale de la Vigie.
-- Vérifier la fiabilité des données.
-- Produire le rapport destiné à la modération et à la DSI.
-- Documenter les résultats et les limites du système.
+En cours, sur la branche d'Alex : commande unique qui enchaîne les commandes des missions 2 à 5, étape en échec
+journalisée sans interrompre les suivantes, rapport HTML ou Markdown (annonces, images, captures, annonces
+signalées avec leur capture, photos GPS, images Commons et leur crédit, erreurs).
 
 ---
 
