@@ -95,6 +95,12 @@ class ClientPoli:
                  datetime.now().isoformat(timespec="seconds")),
             )
 
+    def crawl_delay(self):
+        """Crawl-delay du robots.txt (secondes), chargé au besoin."""
+        if self._robots is None:
+            self._charger_robots()
+        return self._delai
+
     def get(self, url):
         if self._robots is None:
             self._charger_robots()
