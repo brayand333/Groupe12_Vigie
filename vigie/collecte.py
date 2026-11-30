@@ -75,11 +75,11 @@ class ClientPoli:
         self._robots = rp
 
     # -- envoi d'une requête ----------------------------------------
-    def _envoyer(self, url):
+    def _envoyer(self, url, en_tetes=None):
         with self._places:
             self.attendre_creneau()
             debut = self._horloge()
-            r = self._session.get(url, timeout=30)
+            r = self._session.get(url, headers=en_tetes, timeout=30)
             duree_ms = int((self._horloge() - debut) * 1000)
         self._journaliser(url, r.status_code, len(r.content), duree_ms)
         return r
@@ -122,13 +122,13 @@ class ClientPoli:
             self._charger_robots()
         return self._delai
 
-    def get(self, url):
+    def get(self, url, en_tetes=None):
         if self._robots is None:
             self._charger_robots()
         if not self._robots.can_fetch(self.user_agent, url):
             raise InterditParRobots(url)
         for _ in range(ESSAIS_MAX):
-            r = self._envoyer(url)
+            r = self._envoyer(url, en_tetes)
             if r.status_code not in (429, 503):
                 return r
             attente = lire_retry_after(r)

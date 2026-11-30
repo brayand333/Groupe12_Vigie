@@ -16,7 +16,9 @@ with Navigateur(client) as nav:                     # 1) connexion dans le navig
     cookies, jetons = se_connecter(nav, CODE_GROUPE, mot_de_passe)
 
 client.ajouter_cookies(cookies)                     # 2) même session, en client HTTP poli
-reponse = client.get(BASE_URL + CHEMIN_API)
+# En-têtes que le JavaScript du tableau de bord envoie avec cet appel (vus dans le navigateur)
+EN_TETES_API = {"X-Requested-With": "fetch", "Referer": BASE_URL + "/espace/"}
+reponse = client.get(BASE_URL + CHEMIN_API, en_tetes=EN_TETES_API)
 reponse.raise_for_status()
 donnees = reponse.json()
 
