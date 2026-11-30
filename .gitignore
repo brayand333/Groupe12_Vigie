@@ -5,6 +5,6 @@ __pycache__/
 *.pyc
 data/
 captures/
-images/
+/images/
 *.sqlite
 .pytest_cache/

@@ -14,8 +14,8 @@ La Vigie collecte les annonces de Wouri Marketplace et leurs images, capture les
 | 2 | Collecte des annonces avec Scrapy | Terminée |
 | 3 | Rendu dynamique, captures d'écran et API partenaire | Terminée |
 | 4 | Téléchargement asynchrone des images Wouri et Wikimedia Commons | Terminée |
-| 5 | Lecture des captures (OCR), annonces suspectes | À faire |
-| 6 | Mise en production et rapport | À faire |
+| 5 | Lecture des captures (OCR), annonces suspectes | Code et tests faits, `reference.csv` à relever |
+| 6 | Mise en production et rapport | En cours : Bogni Alexandre (ALEX-MBOGNING) |
 
 ---
 
@@ -63,13 +63,21 @@ Les commandes suivantes sont à exécuter depuis la racine du dépôt.
 
 | Besoin | Commande |
 |---|---|
-| Lancer le site Wouri (dossier `wouri_marketplace`) | `python serveur.py` |
-| Lancer les tests automatisés | `.\.venv\Scripts\python.exe -m pytest -q tests` |
+| Lancer le site Wouri (dossier `wouri_marketplace`, fichier `groupe.env` avec `WOURI_GROUPE=G12`) | `python serveur.py` |
+| Lancer les tests automatisés (sans le site) | `.\.venv\Scripts\python.exe -m pytest -q tests` |
 | Voir le module commun en action | `.\.venv\Scripts\python.exe demo.py` |
-| Collecter les annonces | `.\.venv\Scripts\python.exe -m vigie.annonces` |
+| Mission 2 seule : collecter les annonces | `.\.venv\Scripts\python.exe -m vigie.annonces` |
+| Mission 3 seule : captures et API partenaire | `.\.venv\Scripts\python.exe -m vigie.navigateur` |
+| Mission 4 seule : photos (et `--commons`) | `.\.venv\Scripts\python.exe -m vigie.images` |
+| Mission 5 seule : lecture des captures | `.\.venv\Scripts\python.exe -m vigie.lecture` |
 | Tester le téléchargement d'une image Wouri | `python tester_telechargement.py` |
 | Télécharger les images Wikimedia Commons | `python telecharger_commons.py` |
 | Vérifier les images Commons dans SQLite | `python verifier_commons.py` |
+
+Ordre d'exécution sur une base vide : `vigie.annonces`, puis `vigie.navigateur`, `vigie.images`, `vigie.lecture`.
+Essai complet du 30/11 sur le site G12 (base vide) : 160 annonces, 160 captures, 619 photos (26 avec position GPS),
+9 écarts de prix, 16 annonces aux photos presque identiques, jetons de contrôle relevés : 184 HTML, 619 images,
+160 rendus (canvas), aucune réponse 429.
 
 Pour les commandes nécessitant le site Wouri, celui-ci doit être démarré dans un autre terminal.
 
@@ -210,9 +218,17 @@ Le module `vigie/images/telechargement.py` prend en charge :
 - Le calcul du SHA-256.
 - Le calcul du hash perceptuel.
 - L'extraction des métadonnées EXIF : appareil, date de prise de vue et coordonnées GPS lorsqu'elles sont disponibles.
+- Le relevé du jeton de contrôle caché dans l'EXIF de chaque image (`ImageDescription`, `controle=…`), enregistré
+  dans `controles` avec la source `image`.
 - L'enregistrement des résultats dans SQLite.
 
-Le module `vigie/images/collecte.py` assure la collecte des photos référencées dans la table `photos`.
+Le module `vigie/images/collecte.py` assure la collecte des photos référencées dans la table `photos` ; l'ETag connu
+est lu dans `images_telechargees`. Commande : `python -m vigie.images` (`--commons` pour Wikimedia Commons).
+
+Corrections du 30/11 (Elie) : `vigie/images/` était exclu par la règle `images/` du `.gitignore` et n'était jamais
+arrivé sur GitHub ; la lecture de `photos.etag` (colonne déplacée) faisait planter la collecte ; `imagehash` et
+`pillow` manquaient dans `requirements.txt` ; la mention de crédit Commons est maintenant enregistrée (colonne
+`credit`). 13 tests ajoutés (`tests/test_images.py`).
 
 ### 10.2. Wikimedia Commons
 
@@ -297,31 +313,61 @@ Les données collectées sont conservées dans la base SQLite configurée par `V
 
 ---
 
-## 12. Missions restantes
+## 12. Mission 5 : lecture des captures (Elie Majeme)
 
-### Mission 5 : OCR et détection des annonces suspectes
+### Prérequis
 
-Objectifs :
+| Élément | Installation |
+|---|---|
+| Tesseract | Ubuntu / WSL : `sudo apt install tesseract-ocr tesseract-ocr-fra` · Windows : installeur UB Mannheim (`C:\Program Files\Tesseract-OCR` est trouvé tout seul) · autre chemin : variable `VIGIE_TESSERACT` |
+| Pillow | `pip install -r requirements.txt` (prétraitements des captures) |
+| Données | Missions 2 et 3 exécutées (tables `annonces` et `captures`) ; Mission 4 pour les empreintes perceptuelles |
 
-- Lire les captures d'écran avec un outil OCR.
-- Extraire les informations visuelles.
-- Comparer les prix affichés avec les prix enregistrés.
-- Identifier les incohérences et annonces suspectes.
-- Conserver les résultats des contrôles.
+### Commandes
 
-### Mission 6 : mise en production et rapport
+| Besoin | Commande |
+|---|---|
+| Lire les captures et signaler les annonces suspectes | `.\.venv\Scripts\python.exe -m vigie.lecture` |
+| Préparer l'échantillon à relever à la main (30 annonces, bandeaux d'abord) | `.\.venv\Scripts\python.exe -m vigie.lecture --modele-reference reference_a_remplir.csv` |
+| Calculer le taux de prix correctement lus | `.\.venv\Scripts\python.exe -m vigie.lecture --reference reference.csv` |
+| Changer de prétraitement (volet IA) | `--pretraitement brut \| agrandi \| binarise \| agrandi_binarise \| contraste_local \| combine` |
 
-Objectifs :
+### Fonctionnement
 
-- Finaliser l'intégration des modules.
-- Préparer l'exécution globale de la Vigie.
-- Vérifier la fiabilité des données.
-- Produire le rapport destiné à la modération et à la DSI.
-- Documenter les résultats et les limites du système.
+| Étape | Rôle | Fichier |
+|---|---|---|
+| OCR | Tesseract en ligne de commande (`--psm 11`, français) après prétraitement | `vigie/lecture/ocr.py` |
+| Prix affiché | Montants suivis d'une devise ; le prix du bandeau ou de la photo prime sur la ligne « Prix : » de la fiche | `vigie/lecture/prix.py` |
+| Comparaison | `verifications(annonce, prix_saisi, prix_lu, ecart, statut)` : `conforme`, `ecart`, `illisible`, `sans_capture` | `vigie/lecture/verification.py` |
+| Photos réutilisées | Distance de Hamming entre empreintes perceptuelles d'annonces différentes (≤ 6 bits) : `photos_similaires` | `vigie/lecture/verification.py` |
+| Signalement | `suspicions(annonce, type, detail, date)`, type `prix` ou `photo` ; une suspicion levée disparaît à l'exécution suivante | `vigie/lecture/verification.py` |
+| Référence | `reference.csv` (`annonce, prix_affiche, releve_par, date, capture, remarque`), **rempli à la main** | `vigie/lecture/verification.py` |
+
+Pourquoi le bandeau prime : la capture contient aussi la ligne « Prix : … » de la fiche, qui est le prix saisi. Ne lire
+qu'elle donnerait toujours « conforme ».
+
+Pourquoi le prétraitement `combine` : au test fonctionnel, Tesseract ignorait le texte posé **sur la photo** (une
+promotion incrustée dans l'image passait pour conforme). `contraste_local` le fait ressortir mais rate parfois un
+bandeau uni, que `agrandi_binarise` lit bien : la Vigie lit les deux et garde le montant promotionnel le plus fréquent.
+Le choix définitif se fera avec le tableau du volet IA, sur `reference.csv`.
+
+Une exécution relancée le même jour met à jour les lignes : aucun doublon dans `verifications` ni `suspicions`.
+
+### Limites
+
+- Les tests utilisent des captures **fabriquées** ; le taux réel se mesure sur les captures du site avec `reference.csv`.
+- Un montant mal lu dans le bandeau crée un faux écart : le volet IA mesure précision et rappel des suspicions.
+- La détection des photos réutilisées dépend des empreintes perceptuelles de la Mission 4 (`images_telechargees.hash_perceptuel`).
+
+## 13. Mission 6 : mise en production et rapport (Bogni Alexandre)
+
+En cours, sur la branche d'Alex : commande unique qui enchaîne les commandes des missions 2 à 5, étape en échec
+journalisée sans interrompre les suivantes, rapport HTML ou Markdown (annonces, images, captures, annonces
+signalées avec leur capture, photos GPS, images Commons et leur crédit, erreurs).
 
 ---
 
-## 13. Sécurité et versionnement
+## 14. Sécurité et versionnement
 
 Les éléments suivants ne doivent jamais être versionnés :
 
