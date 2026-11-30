@@ -4,6 +4,7 @@
 import asyncio
 import hashlib
 import os
+import re
 import tempfile
 import time
 from dataclasses import dataclass
@@ -53,6 +54,7 @@ class ResultatImage:
     date_photo: str | None = None
     latitude: float | None = None
     longitude: float | None = None
+    jeton: str | None = None
     erreur: str | None = None
 
 
@@ -106,11 +108,16 @@ def lire_exif(chemin):
         "date_photo": None,
         "latitude": None,
         "longitude": None,
+        "jeton": None,
     }
 
     try:
         with Image.open(chemin) as image:
             exif = image.getexif()
+
+            # Le site cache le jeton de contrôle de chaque image dans ImageDescription : « controle=<16 hex> ».
+            trouve = re.search(r"controle=([0-9a-f]{16})", str(exif.get(270) or ""))
+            informations["jeton"] = trouve.group(1) if trouve else None
 
             informations["appareil"] = exif.get(272)
             informations["date_photo"] = (
@@ -418,6 +425,7 @@ class TelechargeurImages:
                 date_photo=exif["date_photo"],
                 latitude=exif["latitude"],
                 longitude=exif["longitude"],
+                jeton=exif["jeton"],
             )
 
         except (

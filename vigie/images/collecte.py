@@ -5,7 +5,9 @@ import asyncio
 import html
 import json
 import re
+from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from vigie.commun import ClientAsync
 from vigie.images.telechargement import TelechargeurImages
@@ -24,18 +26,20 @@ async def telecharger_photos(
 ):
     """Télécharge les photos référencées dans SQLite."""
 
+    # L'ETag connu est dans images_telechargees (la table photos ne garde que annonce, url, largeur, origine
+    # depuis la migration de base.py) : le lire dans photos faisait planter la requête (« no such column: etag »).
     sql = """
-        SELECT annonce, url, etag
-        FROM photos
-        WHERE origine IN ('fiche', 'galerie', 'liste', 'json-ld')
-           OR origine = 'telechargement'
+        SELECT p.annonce, p.url, i.etag
+        FROM photos p
+        LEFT JOIN images_telechargees i ON i.annonce = p.annonce AND i.url = p.url
+        WHERE p.origine IN ('fiche', 'galerie', 'liste', 'json-ld', 'telechargement')
     """
 
     parametres = ()
 
     if annonces:
         marques = ",".join("?" for _ in annonces)
-        sql += f" AND annonce IN ({marques})"
+        sql += f" AND p.annonce IN ({marques})"
         parametres = tuple(annonces)
 
     curseur = base.c.execute(sql, parametres)
@@ -51,6 +55,8 @@ async def telecharger_photos(
         "non_modifiees": 0,
         "rejetees": 0,
         "erreurs": 0,
+        "jetons_image": 0,
+        "photos_avec_gps": 0,
     }
 
     verrou = asyncio.Lock()
@@ -71,7 +77,20 @@ async def telecharger_photos(
                             ligne["annonce"], resultat
                         )
 
+                    if resultat.jeton:
+                        # Jeton de contrôle caché dans l'EXIF de l'image : vérifié à la soutenance.
+                        with base.c:
+                            base.c.execute(
+                                "INSERT OR REPLACE INTO controles(chemin, jeton, jour, source) "
+                                "VALUES (?, ?, ?, 'image')",
+                                (urlsplit(ligne["url"]).path, resultat.jeton, date.today().isoformat()),
+                            )
+
                     async with verrou:
+                        if resultat.jeton:
+                            statistiques["jetons_image"] += 1
+                        if resultat.latitude is not None:
+                            statistiques["photos_avec_gps"] += 1
                         if resultat.statut == "telecharge":
                             statistiques["telechargees"] += 1
                         elif resultat.statut == "non_modifie":
