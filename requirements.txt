@@ -1,2 +1,4 @@
 httpx2==2.16.2
 pytest
+scrapy>=2.13
+pydantic>=2.5
