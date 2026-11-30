@@ -218,11 +218,25 @@ def preparer_table_commons(base):
             taille INTEGER,
             largeur INTEGER,
             hauteur INTEGER,
-            date_collecte TEXT DEFAULT CURRENT_TIMESTAMP
+            date_collecte TEXT DEFAULT CURRENT_TIMESTAMP,
+            credit TEXT
         )
         """
     )
+    colonnes = {ligne[1] for ligne in base.c.execute("PRAGMA table_info(commons_images)")}
+    if "credit" not in colonnes:                     # base créée avant l'ajout de la mention de crédit
+        base.c.execute("ALTER TABLE commons_images ADD COLUMN credit TEXT")
     base.c.commit()
+
+
+def mention_credit(attribution):
+    """Mention de crédit exigée par la licence : titre, auteur, licence (et son lien), page de description."""
+    titre = (attribution.get("titre") or "").removeprefix("File:").rsplit(".", 1)[0]
+    auteur = attribution.get("auteur") or "auteur inconnu"
+    licence = attribution.get("licence") or "licence inconnue"
+    if attribution.get("url_licence"):
+        licence = f"{licence} ({attribution['url_licence']})"
+    return f"« {titre} », {auteur}, {licence}, via Wikimedia Commons : {attribution.get('page_commons')}"
 
 
 def enregistrer_commons(base, attribution, resultat):
@@ -249,9 +263,10 @@ def enregistrer_commons(base, attribution, resultat):
             taille,
             largeur,
             hauteur,
-            date_collecte
+            date_collecte,
+            credit
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)
         """,
         (
             page_commons,
@@ -267,6 +282,7 @@ def enregistrer_commons(base, attribution, resultat):
             resultat.taille,
             attribution.get("largeur_miniature"),
             attribution.get("hauteur_miniature"),
+            mention_credit(attribution),
         ),
     )
 
