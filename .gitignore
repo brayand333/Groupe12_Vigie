@@ -1,0 +1,10 @@
+.env
+groupe.env
+.venv/
+__pycache__/
+*.pyc
+data/
+captures/
+images/
+*.sqlite
+.pytest_cache/
