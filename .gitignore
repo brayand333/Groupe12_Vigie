@@ -5,3 +5,5 @@ __pycache__/
 data/
 captures/
 images/sortie_*.txt
+
+.vscode/
