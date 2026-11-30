@@ -10,7 +10,7 @@ import sqlite3
 import pytest
 
 from vigie.lecture import ocr
-from vigie.lecture.prix import candidats, montant, prix_affiche
+from vigie.lecture.prix import candidats, jeton_visuel, montant, prix_affiche
 from vigie.lecture.verification import (distance, lire_reference, modele_reference, photos_similaires, preparer,
                                         signaler_photos, taux_lecture, verifier_prix)
 
@@ -47,9 +47,10 @@ def test_devises_variees_et_prix_barre():
 # ---- comparaison et base -----------------------------------------------------
 def base(tmp_path, annonces, captures=()):
     c = sqlite3.connect(":memory:")
-    c.execute("CREATE TABLE annonces(id TEXT PRIMARY KEY, prix INTEGER, bandeau INTEGER)")
+    c.execute("CREATE TABLE annonces(id TEXT PRIMARY KEY, prix INTEGER, bandeau INTEGER, url TEXT)")
     c.execute("CREATE TABLE captures(annonce TEXT, chemin TEXT, sha256 TEXT, date TEXT, url TEXT, navigateur TEXT)")
-    c.executemany("INSERT INTO annonces VALUES(?,?,?)", annonces)
+    c.executemany("INSERT INTO annonces VALUES(?,?,?,?)",
+                  [(a, p, b, f"http://127.0.0.1:8000/annonce/livre-{a.lower()}") for a, p, b in annonces])
     for annonce in captures:
         f = tmp_path / f"{annonce}.png"
         f.write_bytes(b"png")
@@ -68,6 +69,21 @@ def test_verifications_statuts_et_suspicions(tmp_path):
     assert rows["A1"] == (4500, 3900, -600, "ecart")
     assert rows["A2"] == (2000, 2000, 0, "conforme")
     assert c.execute("SELECT annonce, type FROM suspicions").fetchall() == [("A1", "prix")]
+
+
+def test_jeton_visuel_lu_et_corrige():
+    # texte réellement rendu par Tesseract sur une capture du site (A0005) : « O » lu à la place de « 0 »
+    assert jeton_visuel("Dos marqué.\n\nContrôle visuel\n\n36FCBOFB\n") == "36FCB0FB"
+    assert jeton_visuel("Contrôle visuel : 09417D05") == "09417D05"
+    assert jeton_visuel("Contrôle visuel\n\nflou") is None
+
+
+def test_jeton_visuel_enregistre_dans_controles(tmp_path):
+    c = base(tmp_path, [("A1", 4500, 0)], captures=("A1",))
+    verifier_prix(c, lire=lambda ch, m: "Prix : 4 500 FCFA\nContrôle visuel\n09417D05")
+    verifier_prix(c, lire=lambda ch, m: "Prix : 4 500 FCFA\nContrôle visuel\n09417D05")   # pas de doublon
+    assert c.execute("SELECT chemin, jeton, jour, source FROM controles").fetchall() == \
+        [("/annonce/livre-a1", "09417D05", "2026-11-30", "canvas")]
 
 
 def test_seconde_execution_sans_doublon_et_suspicion_levee(tmp_path):

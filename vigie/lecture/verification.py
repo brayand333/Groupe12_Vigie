@@ -10,8 +10,11 @@ import csv
 from datetime import datetime, timezone
 from pathlib import Path
 
+from datetime import date
+from urllib.parse import urlsplit
+
 from . import ocr
-from .prix import prix_affiche
+from .prix import jeton_visuel, prix_affiche
 
 SEUIL_HAMMING = 6          # empreinte de 64 bits : au plus 6 bits différents = photos presque identiques
 
@@ -19,6 +22,10 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS verifications(
   annonce TEXT PRIMARY KEY, prix_saisi INTEGER, prix_lu INTEGER, ecart INTEGER, statut TEXT NOT NULL,
   origine TEXT, capture TEXT, pretraitement TEXT, texte_ocr TEXT, date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS controles(
+  chemin TEXT NOT NULL, jeton TEXT NOT NULL, jour TEXT NOT NULL, source TEXT NOT NULL,
+  PRIMARY KEY(chemin, jour, source)
 );
 CREATE TABLE IF NOT EXISTS suspicions(
   annonce TEXT NOT NULL, type TEXT NOT NULL, detail TEXT, date TEXT NOT NULL,
@@ -33,6 +40,14 @@ CREATE TABLE IF NOT EXISTS photos_similaires(
 
 def maintenant():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def jour_local(horodatage):
+    """Jour (heure locale, comme le site) de la capture : le jeton dépend de la date de l'affichage."""
+    try:
+        return datetime.fromisoformat(horodatage).astimezone().date().isoformat()
+    except (TypeError, ValueError):
+        return date.today().isoformat()
 
 
 def preparer(c):
@@ -57,10 +72,12 @@ def verifier_prix(c, lire=ocr.lire_texte, pretraitement=ocr.PRETRAITEMENT_DEFAUT
     Une capture illisible ou absente est enregistrée avec son statut : elle n'arrête pas le traitement."""
     preparer(c)
     lignes = c.execute("""
-        SELECT a.id, a.prix, (SELECT chemin FROM captures k WHERE k.annonce = a.id ORDER BY date DESC LIMIT 1)
+        SELECT a.id, a.prix, a.url,
+               (SELECT chemin FROM captures k WHERE k.annonce = a.id ORDER BY date DESC LIMIT 1),
+               (SELECT date FROM captures k WHERE k.annonce = a.id ORDER BY date DESC LIMIT 1)
         FROM annonces a ORDER BY a.id""").fetchall()
     bilan = {}
-    for annonce, prix_saisi, capture in lignes:
+    for annonce, prix_saisi, url, capture, date_capture in lignes:
         texte, prix_lu, origine = None, None, None
         if not capture or not Path(capture).exists():
             etat, ecart = "sans_capture", None
@@ -73,7 +90,14 @@ def verifier_prix(c, lire=ocr.lire_texte, pretraitement=ocr.PRETRAITEMENT_DEFAUT
                 journaliser(f"[lecture] {annonce} : {type(e).__name__} : {e}")
                 etat, ecart = "illisible", None
         bilan[etat] = bilan.get(etat, 0) + 1
+        jeton = jeton_visuel(texte) if texte else None
+        if jeton:
+            bilan["jetons visuels"] = bilan.get("jetons visuels", 0) + 1
         with c:
+            if jeton:   # jeton présent seulement dans le rendu : vérifié à la soutenance (table controles)
+                jour = jour_local(date_capture)
+                c.execute("INSERT OR REPLACE INTO controles(chemin, jeton, jour, source) VALUES(?,?,?,'canvas')",
+                          (urlsplit(url).path if url else annonce, jeton, jour))
             c.execute("""INSERT INTO verifications VALUES(?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(annonce) DO UPDATE SET prix_saisi=excluded.prix_saisi, prix_lu=excluded.prix_lu,
                   ecart=excluded.ecart, statut=excluded.statut, origine=excluded.origine, capture=excluded.capture,

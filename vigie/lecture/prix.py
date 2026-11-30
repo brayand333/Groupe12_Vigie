@@ -50,6 +50,20 @@ def candidats(texte_ocr):
     return sortie
 
 
+_JETON_VISUEL = re.compile(r"visuel\W*([0-9A-FOIl]{8})\b", re.IGNORECASE)
+
+
+def jeton_visuel(texte_ocr):
+    """Jeton qui n'existe que dans le rendu (« Contrôle visuel : 09417D05 ») : 8 caractères hexadécimaux.
+
+    Tesseract lit parfois O pour 0 et I/l pour 1 ; ces lettres n'existent pas en hexadécimal, on les corrige."""
+    m = _JETON_VISUEL.search(texte_ocr)
+    if not m:
+        return None
+    jeton = m.group(1).upper().replace("O", "0").replace("I", "1").replace("L", "1")
+    return jeton if re.fullmatch(r"[0-9A-F]{8}", jeton) else None
+
+
 def prix_affiche(texte_ocr):
     """(prix lu, origine) : le prix du bandeau s'il y en a un, sinon celui de la fiche, sinon (None, None).
 
