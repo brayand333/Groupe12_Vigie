@@ -14,7 +14,7 @@ La Vigie collecte les annonces de Wouri Marketplace et leurs images, capture les
 | 2 | Collecte des annonces avec Scrapy | Terminée |
 | 3 | Rendu dynamique, captures d'écran et API partenaire | Terminée |
 | 4 | Téléchargement asynchrone des images Wouri et Wikimedia Commons | Terminée |
-| 5 | Lecture des captures (OCR), annonces suspectes | À faire |
+| 5 | Lecture des captures (OCR), annonces suspectes | Code et tests faits, `reference.csv` à relever |
 | 6 | Mise en production et rapport | À faire |
 
 ---
@@ -297,17 +297,53 @@ Les données collectées sont conservées dans la base SQLite configurée par `V
 
 ---
 
-## 12. Missions restantes
+## 12. Mission 5 : lecture des captures (Elie Majeme)
 
-### Mission 5 : OCR et détection des annonces suspectes
+### Prérequis
 
-Objectifs :
+| Élément | Installation |
+|---|---|
+| Tesseract | Ubuntu / WSL : `sudo apt install tesseract-ocr tesseract-ocr-fra` · Windows : installeur UB Mannheim (`C:\Program Files\Tesseract-OCR` est trouvé tout seul) · autre chemin : variable `VIGIE_TESSERACT` |
+| Pillow | `pip install -r requirements.txt` (prétraitements des captures) |
+| Données | Missions 2 et 3 exécutées (tables `annonces` et `captures`) ; Mission 4 pour les empreintes perceptuelles |
 
-- Lire les captures d'écran avec un outil OCR.
-- Extraire les informations visuelles.
-- Comparer les prix affichés avec les prix enregistrés.
-- Identifier les incohérences et annonces suspectes.
-- Conserver les résultats des contrôles.
+### Commandes
+
+| Besoin | Commande |
+|---|---|
+| Lire les captures et signaler les annonces suspectes | `.\.venv\Scripts\python.exe -m vigie.lecture` |
+| Préparer l'échantillon à relever à la main (30 annonces, bandeaux d'abord) | `.\.venv\Scripts\python.exe -m vigie.lecture --modele-reference reference_a_remplir.csv` |
+| Calculer le taux de prix correctement lus | `.\.venv\Scripts\python.exe -m vigie.lecture --reference reference.csv` |
+| Changer de prétraitement (volet IA) | `--pretraitement brut \| agrandi \| binarise \| agrandi_binarise \| contraste_local \| combine` |
+
+### Fonctionnement
+
+| Étape | Rôle | Fichier |
+|---|---|---|
+| OCR | Tesseract en ligne de commande (`--psm 11`, français) après prétraitement | `vigie/lecture/ocr.py` |
+| Prix affiché | Montants suivis d'une devise ; le prix du bandeau ou de la photo prime sur la ligne « Prix : » de la fiche | `vigie/lecture/prix.py` |
+| Comparaison | `verifications(annonce, prix_saisi, prix_lu, ecart, statut)` : `conforme`, `ecart`, `illisible`, `sans_capture` | `vigie/lecture/verification.py` |
+| Photos réutilisées | Distance de Hamming entre empreintes perceptuelles d'annonces différentes (≤ 6 bits) : `photos_similaires` | `vigie/lecture/verification.py` |
+| Signalement | `suspicions(annonce, type, detail, date)`, type `prix` ou `photo` ; une suspicion levée disparaît à l'exécution suivante | `vigie/lecture/verification.py` |
+| Référence | `reference.csv` (`annonce, prix_affiche, releve_par, date, capture, remarque`), **rempli à la main** | `vigie/lecture/verification.py` |
+
+Pourquoi le bandeau prime : la capture contient aussi la ligne « Prix : … » de la fiche, qui est le prix saisi. Ne lire
+qu'elle donnerait toujours « conforme ».
+
+Pourquoi le prétraitement `combine` : au test fonctionnel, Tesseract ignorait le texte posé **sur la photo** (une
+promotion incrustée dans l'image passait pour conforme). `contraste_local` le fait ressortir mais rate parfois un
+bandeau uni, que `agrandi_binarise` lit bien : la Vigie lit les deux et garde le montant promotionnel le plus fréquent.
+Le choix définitif se fera avec le tableau du volet IA, sur `reference.csv`.
+
+Une exécution relancée le même jour met à jour les lignes : aucun doublon dans `verifications` ni `suspicions`.
+
+### Limites
+
+- Les tests utilisent des captures **fabriquées** ; le taux réel se mesure sur les captures du site avec `reference.csv`.
+- Un montant mal lu dans le bandeau crée un faux écart : le volet IA mesure précision et rappel des suspicions.
+- La détection des photos réutilisées dépend des empreintes perceptuelles de la Mission 4 (`images_telechargees.hash_perceptuel`).
+
+## 13. Mission restante
 
 ### Mission 6 : mise en production et rapport
 
@@ -321,7 +357,7 @@ Objectifs :
 
 ---
 
-## 13. Sécurité et versionnement
+## 14. Sécurité et versionnement
 
 Les éléments suivants ne doivent jamais être versionnés :
 

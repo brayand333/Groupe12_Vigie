@@ -17,7 +17,7 @@ git config user.email "adresse utilisée sur GitHub ou GitLab"
 | Chef de groupe | Mission 1, module commun | `vigie/commun/`, `tests/test_commun.py` | 21 tests passent | Fait |
 | Mokala Ryan | Mission 2, projet Scrapy et modèle Pydantic `Annonce` | `vigie/annonces/` | Rejets journalisés, aucun doublon après deux exécutions | À faire |
 | Elie Majeme | Mission 4, téléchargeur : type, taille, ETag, SHA-256 | `vigie/images/` | Un fichier qui n'est pas une image est refusé | À faire |
-| Bogni Alexandre | Mission 5, `reference.csv` puis lecture OCR | `reference.csv`, `vigie/lecture/` | Taux de prix correctement lus calculé sur 30 annonces | À faire |
+| Elie Majeme | Mission 5, `reference.csv` puis lecture OCR | `reference.csv`, `vigie/lecture/` | Taux de prix correctement lus calculé sur 30 annonces | Code et tests faits ; `reference.csv` à relever à la main sur les captures du site |
 | À répartir | Volet ASI : mesures, purge, sauvegarde, planification | `vigie/exploitation/` | Voir le sujet, § 5 | À faire |
 | À répartir | Mission 6 : commande unique et rapport | `vigie/rapport/` | Deuxième exécution sans doublon | À faire |
 
