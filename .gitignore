@@ -4,4 +4,4 @@ __pycache__/
 *.pyc
 data/
 captures/
-images/
+images/sortie_*.txt
