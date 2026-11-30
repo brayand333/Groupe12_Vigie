@@ -2,8 +2,7 @@
 
 **Groupe G12** · TP de groupe « Scraping de données, images et captures d'écran » · KEYCE, Master 1 · 2026-2027
 
-La Vigie collecte chaque jour les annonces de Wouri Marketplace et leurs images, capture les pages telles que
-l'acheteur les voit, lit le prix affiché, le compare au prix saisi et produit un rapport pour la modération et la DSI.
+La Vigie collecte les annonces de Wouri Marketplace et leurs images, capture les pages telles que l'acheteur les voit, lit les informations des espaces partenaires et conserve les données dans une base SQLite. Elle prépare les éléments nécessaires à la modération et à la DSI.
 
 ---
 
@@ -13,22 +12,28 @@ l'acheteur les voit, lit le prix affiché, le compare au prix saisi et produit u
 |---|---|---|
 | 1 | Module commun de collecte responsable | Terminée |
 | 2 | Collecte des annonces avec Scrapy | Terminée |
-| 3 | Rendu dynamique, captures d'écran, API partenaire | À faire |
-| 4 | Téléchargement asynchrone des images, Commons | À faire |
+| 3 | Rendu dynamique, captures d'écran et API partenaire | Terminée |
+| 4 | Téléchargement asynchrone des images Wouri et Wikimedia Commons | Terminée |
 | 5 | Lecture des captures (OCR), annonces suspectes | À faire |
-| 6 | Mise en production, rapport | À faire |
+| 6 | Mise en production et rapport | À faire |
 
 ---
 
 ## 2. Installation
 
-Les commandes sont écrites pour **PowerShell**. Lance-les **une par une**, depuis la racine du dépôt.
+Les commandes sont écrites pour **PowerShell**. Lance-les une par une depuis la racine du dépôt.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
 notepad .env
+```
+
+Pour utiliser Playwright, installer également le navigateur Chromium si nécessaire :
+
+```powershell
+.\.venv\Scripts\python.exe -m playwright install chromium
 ```
 
 ---
@@ -40,24 +45,33 @@ Le fichier `.env` n'est **jamais** commité. Il se remplit avec les valeurs du g
 | Variable | Obligatoire | Exemple | Rôle |
 |---|---|---|---|
 | `VIGIE_GROUPE` | Oui | `G12` | Code du groupe, utilisé dans le User-Agent |
-| `VIGIE_COURRIEL` | Oui | adresse réelle de contact | User-Agent Wouri et Wikimedia (adresse réelle exigée) |
+| `VIGIE_COURRIEL` | Oui | Adresse réelle de contact | User-Agent Wouri et Wikimedia |
 | `VIGIE_BASE_WOURI` | Non | `http://127.0.0.1:8000` | Adresse du site |
-| `VIGIE_DELAI_WOURI` | Non | `1.2` | Délai entre deux requêtes, en secondes |
+| `VIGIE_DELAI_WOURI` | Non | `1.2` | Délai entre deux requêtes |
 | `VIGIE_BASE_DONNEES` | Non | `data/vigie.sqlite` | Base SQLite |
-| `VIGIE_MOT_DE_PASSE_PARTENAIRE` | Mission 3 | voir le LISEZMOI du site | Compte de l'espace partenaire |
+| `VIGIE_MOT_DE_PASSE_PARTENAIRE` | Mission 3 | Voir le LISEZMOI du site | Accès à l'espace partenaire |
 
-Le module refuse les valeurs d'exemple et les adresses mal formées, avec un message qui indique la valeur lue.
+Le module refuse les valeurs d'exemple et les adresses mal formées.
+
+Ne jamais partager le véritable fichier `.env`.
 
 ---
 
 ## 4. Utilisation
 
+Les commandes suivantes sont à exécuter depuis la racine du dépôt.
+
 | Besoin | Commande |
 |---|---|
-| Lancer le site (dossier `wouri_marketplace`) | `python serveur.py` |
-| Lancer les tests (sans le site) | `.\.venv\Scripts\python.exe -m pytest -q tests` |
+| Lancer le site Wouri (dossier `wouri_marketplace`) | `python serveur.py` |
+| Lancer les tests automatisés | `.\.venv\Scripts\python.exe -m pytest -q tests` |
 | Voir le module commun en action | `.\.venv\Scripts\python.exe demo.py` |
-| Collecter les annonces (site lancé, Mission 2) | `.\.venv\Scripts\python.exe -m vigie.annonces` |
+| Collecter les annonces | `.\.venv\Scripts\python.exe -m vigie.annonces` |
+| Tester le téléchargement d'une image Wouri | `python tester_telechargement.py` |
+| Télécharger les images Wikimedia Commons | `python telecharger_commons.py` |
+| Vérifier les images Commons dans SQLite | `python verifier_commons.py` |
+
+Pour les commandes nécessitant le site Wouri, celui-ci doit être démarré dans un autre terminal.
 
 ---
 
@@ -65,14 +79,22 @@ Le module refuse les valeurs d'exemple et les adresses mal formées, avec un mes
 
 | Chemin | Contenu |
 |---|---|
-| `vigie/commun/` | Mission 1 : configuration, politesse, journal des requêtes, clients HTTP |
-| `vigie/annonces/` | Mission 2 : projet Scrapy (araignée, middleware, pipelines), modèles Pydantic, base SQLite |
-| `scrapy.cfg` | Désigne les réglages Scrapy (`vigie/annonces/reglages.py`) |
-| `tests/` | Tests automatisés, sans réseau ni site |
-| `tests/fixtures/` | Pages du site enregistrées, utilisées par les tests |
+| `vigie/commun/` | Mission 1 : configuration, politesse, journal des requêtes et clients HTTP |
+| `vigie/annonces/` | Mission 2 : projet Scrapy, analyse, validation et base SQLite |
+| `vigie/images/` | Mission 4 : téléchargement et collecte des images Wouri et Commons |
+| `vigie/navigateur/` | Mission 3 : automatisation du navigateur et captures |
+| `tests/` | Tests automatisés |
+| `tests/fixtures/` | Pages enregistrées utilisées par les tests |
+| `data/images/` | Images téléchargées depuis Wouri |
+| `data/images/commons/` | Images téléchargées depuis Wikimedia Commons |
+| `data/commons/` | Attributions des images Commons |
+| `telecharger_commons.py` | Lanceur du téléchargement Wikimedia Commons |
+| `tester_telechargement.py` | Test du téléchargement d'une image Wouri |
+| `verifier_commons.py` | Vérification des enregistrements Commons dans SQLite |
+| `scrapy.cfg` | Configuration du projet Scrapy |
 | `TACHES.md` | Répartition des tâches entre les membres |
-| `JOURNAL.md` | Journal de bord daté |
-| `.env.example` | Modèle de configuration, sans valeurs réelles |
+| `JOURNAL.md` | Journal de bord |
+| `.env.example` | Modèle de configuration sans valeurs secrètes |
 
 ---
 
@@ -80,12 +102,13 @@ Le module refuse les valeurs d'exemple et les adresses mal formées, avec un mes
 
 | Règle | Application |
 |---|---|
-| Identification | `VigieWouri/1.0 (+G12; courriel)` vers Wouri, User-Agent conforme à la politique Wikimedia vers Commons |
-| robots.txt | Lu avant la première requête vers Wouri ; une adresse interdite n'est jamais envoyée |
-| Rythme | Crawl-delay respecté, au moins 1,2 s entre deux requêtes vers Wouri |
-| Erreurs 429 et 503 | En-tête `Retry-After` respecté ; sans lui, au moins 5 s, doublées à chaque essai |
-| Concurrence | 2 requêtes simultanées au plus vers Wouri, 3 au plus vers Commons |
-| Traçabilité | Chaque requête est enregistrée dans la table `requetes` |
+| Identification | User-Agent spécifique au groupe G12 |
+| robots.txt | Respect des règles applicables à Wouri |
+| Rythme | Délai minimal configuré entre les requêtes Wouri |
+| Erreurs 429 et 503 | Respect de `Retry-After` et temporisation en cas de refus |
+| Concurrence Wouri | 2 requêtes simultanées au plus |
+| Concurrence Commons | 3 téléchargements simultanés au plus |
+| Traçabilité | Requêtes enregistrées dans SQLite |
 | Secrets | `.env` et `groupe.env` ne sont jamais versionnés |
 
 ---
@@ -103,50 +126,210 @@ Le module refuse les valeurs d'exemple et les adresses mal formées, avec un mes
 
 ## 8. Mission 2 : collecte des annonces
 
-### Ce que fait la collecte
+### Fonctionnement
 
-La commande `python -m vigie.annonces` (ou `scrapy crawl wouri`) parcourt la liste paginée par le lien `rel="next"`,
-ouvre chaque fiche, puis chaque page partenaire. Elle passe par le middleware `PolitesseMiddleware`, qui applique la
-même politique que le reste de la Vigie : robots.txt, rythme, `Retry-After`, journal `requetes`.
+La commande `python -m vigie.annonces` parcourt les annonces de Wouri Marketplace, suit la pagination, ouvre les fiches et collecte les informations disponibles.
 
-| Étape | Rôle | Fichier |
-|---|---|---|
-| Araignée | Suit les liens et produit des items bruts | `vigie/annonces/araignees/wouri.py` |
-| Analyse | Extrait les champs du HTML (fonctions pures) | `vigie/annonces/analyse.py` |
-| Validation | Un modèle Pydantic accepte ou rejette chaque item | `vigie/annonces/modeles.py`, `pipelines.py` |
-| Enregistrement | Upsert SQLite : relancer ne crée pas de doublon | `vigie/annonces/base.py`, `pipelines.py` |
-| Politique de collecte | robots.txt, rythme, 429/503 pour Scrapy | `vigie/annonces/middleware.py` |
+La collecte utilise le middleware de politesse et conserve les résultats dans SQLite.
 
-### Tables de la base
-
-| Table | Clé | Contenu |
-|---|---|---|
-| `annonces` | `id` | Fiche validée, `premiere_collecte` et `date_collecte`, `bandeau`, `nb_photos_galerie`, `incoherences` |
-| `photos` | `(annonce, url)` | Toutes les tailles proposées (400, 800 et 1200 px) ; `origine` = liste, fiche, json-ld, puis galerie (Mission 3) |
-| `partenaires` | `id` | Page partenaire |
-| `photos_partenaires` | `(partenaire, url)` | Photos de ville avec leur légende « origine inconnue » (remplacées en Mission 4) |
-| `controles` | `(chemin, jour, source)` | Jeton du `<meta wouri-controle>`, source `meta-html` |
-| `rejets` | `(url, jour)` | Annonces invalides et pages en erreur, avec le motif |
-| `requetes` | | Journal de la Mission 1 |
-
-### Ce qui est rejeté
-
-| Règle | Exemple de rejet |
+| Étape | Rôle |
 |---|---|
-| Prix entier strictement positif | `prix: Input should be greater than 0` |
-| ISBN-13 avec clé de contrôle correcte | `isbn: ISBN-13 invalide` |
-| État parmi `neuf`, `bon état`, `usé` | `etat: Input should be 'neuf', 'bon état' or 'usé'` |
-| Au moins une photo, date valide, identifiant `A0001` | |
-| Jeton de contrôle : 16 caractères hexadécimaux | |
-| Page en erreur HTTP (404, 5xx après réessais) | `HTTP 404` |
+| Araignée Scrapy | Suit les liens et produit les données brutes |
+| Analyse | Extrait les champs du HTML |
+| Validation | Valide les données avec Pydantic |
+| Enregistrement | Enregistre les annonces dans SQLite |
+| Politique de collecte | Applique les règles de politesse et les réessais |
 
-Un écart entre le prix de la liste, du JSON-LD et du texte de la fiche n'est pas un rejet : il est noté dans
-`annonces.incoherences`, sans correction.
+### Résultats
 
-### Ce que la Mission 2 ne fait pas, volontairement
+- 160 annonces collectées.
+- 9 partenaires identifiés.
+- Données enregistrées dans SQLite.
 
-| Sujet | Où il est traité |
+---
+
+## 9. Mission 3 : rendu dynamique, captures d'écran et API partenaire
+
+### Objectif
+
+La Mission 3 complète la collecte Scrapy en utilisant Playwright pour accéder aux contenus rendus dynamiquement par le navigateur.
+
+Elle permet notamment de récupérer les éléments qui ne sont pas directement disponibles dans le HTML initial.
+
+### Fonctionnalités réalisées
+
+- Automatisation du navigateur avec Playwright.
+- Chargement des pages dans leur rendu utilisateur.
+- Réalisation de captures d'écran.
+- Collecte des informations issues des espaces partenaires.
+- Conservation des contrôles et des requêtes associés aux opérations.
+- Enregistrement des résultats dans SQLite.
+
+### Tables concernées
+
+| Table | Contenu |
 |---|---|
-| Photos supplémentaires chargées par JavaScript (`galerie-suite`, `data-nb`) | Mission 3 (Playwright) |
-| Prix du bandeau promotionnel (canvas) et jeton du canvas `controle-visuel` | Missions 3 et 5 (capture d'écran et OCR). Le HTML n'en est pas décodé |
-| Téléchargement des images | Mission 4 |
+| `captures` | Informations relatives aux captures d'écran |
+| `statistiques_partenaires` | Statistiques collectées dans les espaces partenaires |
+| `controles` | Informations de contrôle récupérées |
+| `requetes` | Traçabilité des requêtes HTTP |
+
+### Résultats obtenus
+
+Lors de la collecte réalisée :
+
+| Élément | Enregistrements |
+|---|---:|
+| Captures | 160 |
+| Statistiques partenaires | 160 |
+| Contrôles | 184 |
+| Requêtes | 192 |
+
+Ces résultats correspondent au relevé obtenu pendant l'exécution de la Mission 3.
+
+---
+
+## 10. Mission 4 : téléchargement asynchrone des images et Wikimedia Commons
+
+### Objectif
+
+La Mission 4 permet de télécharger les images des annonces Wouri et de constituer une collection complémentaire d'images issues de Wikimedia Commons.
+
+Le téléchargement utilise le client HTTP commun et le module `TelechargeurImages`.
+
+### 10.1. Images Wouri
+
+Le module `vigie/images/telechargement.py` prend en charge :
+
+- Le téléchargement asynchrone avec `asyncio`.
+- Les requêtes HTTP avec `httpx2`.
+- La gestion des erreurs temporaires et les nouvelles tentatives.
+- L'utilisation de l'ETag et de `If-None-Match` pour éviter les téléchargements inutiles.
+- La vérification du type MIME et de la taille des images.
+- Le téléchargement par flux pour éviter de charger les fichiers entièrement en mémoire.
+- Le calcul du SHA-256.
+- Le calcul du hash perceptuel.
+- L'extraction des métadonnées EXIF : appareil, date de prise de vue et coordonnées GPS lorsqu'elles sont disponibles.
+- L'enregistrement des résultats dans SQLite.
+
+Le module `vigie/images/collecte.py` assure la collecte des photos référencées dans la table `photos`.
+
+### 10.2. Wikimedia Commons
+
+La collecte Commons utilise l'API MediaWiki.
+
+Catégories interrogées :
+
+- `Category:Douala`
+- `Category:Yaoundé`
+- `Category:Bafoussam`
+
+Fonctionnalités réalisées :
+
+- Recherche des fichiers dans les catégories.
+- Gestion de la pagination de l'API.
+- Récupération des miniatures de 800 pixels maximum.
+- Filtrage des licences.
+- Téléchargement asynchrone des images.
+- Conservation des informations d'attribution.
+
+Licences acceptées :
+
+| Licence | Acceptée |
+|---|---|
+| Domaine public | Oui |
+| CC0 | Oui |
+| CC BY | Oui |
+| CC BY-SA | Oui |
+| CC BY-NC | Non |
+| CC BY-ND | Non |
+
+### 10.3. Attribution et stockage
+
+Les informations d'attribution comprennent :
+
+- Le titre de l'image.
+- L'auteur lorsqu'il est renseigné.
+- La licence.
+- L'URL de la licence.
+- La description.
+- Le lien vers la page Wikimedia Commons.
+- Le chemin local du fichier téléchargé.
+- Le SHA-256 et la taille du fichier.
+
+Les attributions sont conservées dans :
+
+`data/commons/attributions.jsonl`
+
+Les données sont également enregistrées dans la table SQLite :
+
+`commons_images`
+
+### 10.4. Résultats obtenus
+
+| Vérification | Résultat |
+|---|---:|
+| Images Commons enregistrées dans SQLite | 298 |
+| Images avec auteur renseigné | 297 |
+| Images avec licence | 298 |
+| Images avec page Commons | 298 |
+
+Une image ne possède pas de valeur d'auteur renseignée dans les métadonnées récupérées.
+
+---
+
+## 11. Base de données
+
+Les données collectées sont conservées dans la base SQLite configurée par `VIGIE_BASE_DONNEES`.
+
+| Table | Contenu |
+|---|---|
+| `annonces` | Annonces validées |
+| `photos` | Photos référencées par les annonces |
+| `partenaires` | Informations des partenaires |
+| `photos_partenaires` | Photos associées aux partenaires |
+| `captures` | Captures d'écran réalisées avec Playwright |
+| `statistiques_partenaires` | Statistiques des espaces partenaires |
+| `controles` | Informations de contrôle |
+| `rejets` | Annonces ou pages rejetées |
+| `requetes` | Journal des requêtes HTTP |
+| `commons_images` | Images Wikimedia Commons et informations d'attribution |
+
+---
+
+## 12. Missions restantes
+
+### Mission 5 : OCR et détection des annonces suspectes
+
+Objectifs :
+
+- Lire les captures d'écran avec un outil OCR.
+- Extraire les informations visuelles.
+- Comparer les prix affichés avec les prix enregistrés.
+- Identifier les incohérences et annonces suspectes.
+- Conserver les résultats des contrôles.
+
+### Mission 6 : mise en production et rapport
+
+Objectifs :
+
+- Finaliser l'intégration des modules.
+- Préparer l'exécution globale de la Vigie.
+- Vérifier la fiabilité des données.
+- Produire le rapport destiné à la modération et à la DSI.
+- Documenter les résultats et les limites du système.
+
+---
+
+## 13. Sécurité et versionnement
+
+Les éléments suivants ne doivent jamais être versionnés :
+
+- `.env`
+- `groupe.env`
+- Les mots de passe et identifiants personnels.
+- Les bases SQLite générées localement.
+- Les fichiers d'images téléchargés et les captures générées, sauf demande explicite de partage.
+
+Les scripts sources, les tests, la documentation et les fichiers de configuration sans secrets doivent être versionnés sur Git.
+
