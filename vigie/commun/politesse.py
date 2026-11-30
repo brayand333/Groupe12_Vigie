@@ -66,6 +66,7 @@ class Politesse:
         self._robots = None
         self._crawl_delay = None
         self.refuses = []             # adresses refusées (preuve pour les tests et le rapport)
+        self.pauses_imposees = 0      # compteur : permet à une requête déjà en attente de voir qu'un 429 est arrivé
 
     # --- robots.txt ---------------------------------------------------------
     @property
@@ -117,3 +118,4 @@ class Politesse:
         """Après un 429/503 : plus aucune requête de cette source avant `secondes`."""
         with self._verrou:
             self._prochain = max(self._prochain, self._horloge() + secondes)
+            self.pauses_imposees += 1

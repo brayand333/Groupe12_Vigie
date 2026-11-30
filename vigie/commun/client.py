@@ -63,7 +63,11 @@ class ClientAsync:
         derniere = None
         for essai in range(self.essais):
             async with self._sem:
-                await self._dormir(self.politesse.reserver())
+                while True:     # un 429 reçu pendant l'attente vaut aussi pour cette requête : on réserve de nouveau
+                    vu = self.politesse.pauses_imposees
+                    await self._dormir(self.politesse.reserver())
+                    if self.politesse.pauses_imposees == vu:
+                        break
                 r = await self._envoyer(url, **kw)
             if r is None or r.status_code in STATUTS_TEMPORAIRES:
                 self.politesse.imposer_pause(delai_apres_refus(None, essai))
@@ -82,9 +86,9 @@ class ClientSync:
     """Même politique, pour Playwright (rejeu d'API) et les scripts simples. Un seul fil d'exécution."""
 
     def __init__(self, regle, journal, transport=None, dormir=time.sleep, horloge=time.monotonic, essais=ESSAIS,
-                 timeout=20.0):
+                 timeout=20.0, politesse=None):
         self.regle, self.journal, self._dormir, self.essais = regle, journal, dormir, essais
-        self.politesse = Politesse(regle, horloge)
+        self.politesse = politesse or Politesse(regle, horloge)     # partageable avec le middleware Scrapy
         self._http = httpx2.Client(transport=transport, headers={"User-Agent": regle.user_agent},
                                    timeout=timeout, follow_redirects=False)
 
@@ -102,12 +106,16 @@ class ClientSync:
                                  int((time.perf_counter() - t0) * 1000))
         return r
 
-    def get(self, url, **kw):
-        url = _absolue(self.regle, url)
+    def assurer_robots(self):
+        """Charge robots.txt une seule fois (appelée aussi au démarrage du middleware Scrapy)."""
         if not self.politesse.robots_charge:
             self._dormir(self.politesse.reserver())
             r = self._envoyer(_absolue(self.regle, "/robots.txt"))
             self.politesse.charger_robots(r.status_code if r else 599, r.text if r else "")
+
+    def get(self, url, **kw):
+        url = _absolue(self.regle, url)
+        self.assurer_robots()
         if not self.politesse.autorise(url):
             raise Interdit(url)
         derniere = None
