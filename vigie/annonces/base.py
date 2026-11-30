@@ -29,6 +29,14 @@ CREATE TABLE IF NOT EXISTS controles(
 CREATE TABLE IF NOT EXISTS rejets(
   url TEXT NOT NULL, jour TEXT NOT NULL, motif TEXT NOT NULL, detail TEXT,
   PRIMARY KEY(url, jour));
+CREATE TABLE IF NOT EXISTS captures(
+  annonce TEXT NOT NULL,
+  chemin TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  date TEXT NOT NULL,
+  url TEXT NOT NULL,
+  navigateur TEXT NOT NULL,
+  PRIMARY KEY(annonce, chemin));
 """
 
 # Photos de la mission 2 : elles sont remplacées à chaque collecte. Celles de la mission 3 (galerie) sont conservées.
